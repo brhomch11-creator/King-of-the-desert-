@@ -207,9 +207,9 @@ func _input(event: InputEvent) -> void:
 		if event.index == move_id:
 			move_axis = ((event.position - move_origin) / 82.0).limit_length(1.0)
 		elif event.index == look_id:
-			var delta := event.position - last_look
-			yaw -= delta.x * 0.006
-			pitch = clampf(pitch - delta.y * 0.003, -0.65, 0.18)
+			var drag_delta: Vector2 = event.position - last_look
+			yaw -= drag_delta.x * 0.006
+			pitch = clampf(pitch - drag_delta.y * 0.003, -0.65, 0.18)
 			camera_pivot.rotation = Vector3(pitch, yaw, 0)
 			last_look = event.position
 
