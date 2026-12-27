@@ -12,6 +12,9 @@ permissions:
 jobs:
   build-android:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - name: Checkout game
         uses: actions/checkout@v4
@@ -22,11 +25,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # GitHub's Ubuntu runner already includes the Android SDK.
+      # Avoid reinstalling it through setup-android, which failed on the previous run.
       - name: Install Android SDK packages
         run: |
+          echo "Android SDK: $ANDROID_HOME"
+          ls -la "$ANDROID_HOME"
+          yes | sdkmanager --licenses
           sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Set up Godot and export templates
@@ -40,6 +45,7 @@ jobs:
         run: |
           godot --version
           java -version
+          sdkmanager --version
           echo "ANDROID_HOME=$ANDROID_HOME"
 
       - name: Import project
