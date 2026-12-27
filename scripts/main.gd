@@ -1,212 +1,232 @@
 extends Node3D
 
-# King of the Desert — first playable greybox.
-# High-detail character assets will replace these temporary silhouettes.
+# First playable greybox for King of the Desert.
+# Placeholder meshes are temporary; detailed licensed character models
+# and animation rigs will be integrated in a later art pass.
 
-var player: CharacterBody3D
-var enemy: Node3D
+var hero: CharacterBody3D
+var companion: Node3D
+var guard: Node3D
 var camera_pivot: Node3D
-var camera: Camera3D
-var move_touch := -1
-var look_touch := -1
+var move_id := -1
+var look_id := -1
 var move_origin := Vector2.ZERO
-var move_vector := Vector2.ZERO
+var move_axis := Vector2.ZERO
 var last_look := Vector2.ZERO
 var yaw := 0.0
-var pitch := -0.18
-var attack_cooldown := 0.0
-var enemy_health := 3
-var status_label: Label
+var pitch := -0.16
+var guard_hits := 3
+var attack_timer := 0.0
+var info: Label
 
 func _ready() -> void:
-	_build_world()
-	_build_player()
-	_build_enemy()
-	_build_ui()
+	_make_environment()
+	_make_arena()
+	_make_hero()
+	_make_companion()
+	_make_guard()
+	_make_hud()
 
-func _build_world() -> void:
-	var world := WorldEnvironment.new()
+func _make_environment() -> void:
+	var env_node := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.60, 0.70, 0.76)
+	env.background_color = Color(0.58, 0.69, 0.75)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.78, 0.72, 0.60)
-	env.ambient_light_energy = 0.7
-	world.environment = env
-	add_child(world)
-
+	env.ambient_light_color = Color(0.82, 0.74, 0.61)
+	env.ambient_light_energy = 0.75
+	env_node.environment = env
+	add_child(env_node)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, -32, 0)
-	sun.light_energy = 1.25
+	sun.rotation_degrees = Vector3(-48, -30, 0)
+	sun.light_energy = 1.2
 	sun.shadow_enabled = true
 	add_child(sun)
 
-	_make_box("Sand courtyard", Vector3(0, -0.35, 0), Vector3(32, 0.7, 32), Color(0.67, 0.48, 0.28))
-	# Small temple entrance and broken columns.
-	_make_box("Temple back wall", Vector3(0, 2.0, -10), Vector3(16, 4, 1.0), Color(0.72, 0.62, 0.45))
-	_make_box("Left pillar", Vector3(-5, 2.0, -7), Vector3(1.1, 4, 1.1), Color(0.82, 0.72, 0.54))
-	_make_box("Right pillar", Vector3(5, 2.0, -7), Vector3(1.1, 4, 1.1), Color(0.82, 0.72, 0.54))
-	_make_box("Upper lintel", Vector3(0, 4.2, -7), Vector3(11, 0.8, 1.5), Color(0.78, 0.67, 0.49))
-	_make_box("Broken stone", Vector3(-8, 0.5, -2), Vector3(2.4, 1, 1.8), Color(0.55, 0.45, 0.34))
-	_make_box("Broken stone 2", Vector3(8, 0.35, 2), Vector3(2, 0.7, 2), Color(0.59, 0.47, 0.33))
+func _make_material(color: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = 0.88
+	return m
 
-func _make_box(label: String, pos: Vector3, size: Vector3, color: Color) -> void:
+func _box(label: String, position: Vector3, size: Vector3, color: Color) -> void:
 	var body := StaticBody3D.new()
 	body.name = label
-	body.position = pos
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	mesh.mesh = box
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = 1.0
-	mesh.material_override = mat
-	body.add_child(mesh)
-	var shape := CollisionShape3D.new()
-	var collision := BoxShape3D.new()
-	collision.size = size
-	shape.shape = collision
-	body.add_child(shape)
+	body.position = position
+	var mesh_node := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh_node.mesh = mesh
+	mesh_node.material_override = _make_material(color)
+	body.add_child(mesh_node)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collision.shape = shape
+	body.add_child(collision)
 	add_child(body)
 
-func _make_capsule(parent: Node3D, name: String, pos: Vector3, radius: float, height: float, color: Color) -> MeshInstance3D:
+func _make_arena() -> void:
+	_box("Sand courtyard", Vector3(0, -0.35, 0), Vector3(34, 0.7, 34), Color(0.67, 0.49, 0.30))
+	_box("Temple rear wall", Vector3(0, 2.0, -11), Vector3(17, 4, 1), Color(0.72, 0.62, 0.47))
+	_box("Left column", Vector3(-5.2, 2.0, -7.5), Vector3(1.1, 4, 1.1), Color(0.83, 0.73, 0.57))
+	_box("Right column", Vector3(5.2, 2.0, -7.5), Vector3(1.1, 4, 1.1), Color(0.83, 0.73, 0.57))
+	_box("Temple lintel", Vector3(0, 4.2, -7.5), Vector3(11.5, 0.7, 1.5), Color(0.77, 0.66, 0.49))
+	_box("Fallen stone", Vector3(-8, 0.45, -2), Vector3(2.4, 0.9, 1.8), Color(0.55, 0.45, 0.34))
+	_box("Fallen stone 2", Vector3(8, 0.3, 2), Vector3(2, 0.6, 2), Color(0.59, 0.47, 0.34))
+
+func _capsule(parent: Node3D, label: String, pos: Vector3, radius: float, height: float, color: Color) -> void:
 	var part := MeshInstance3D.new()
-	part.name = name
+	part.name = label
 	part.position = pos
 	var mesh := CapsuleMesh.new()
 	mesh.radius = radius
 	mesh.height = height
 	part.mesh = mesh
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = 0.82
-	part.material_override = mat
+	part.material_override = _make_material(color)
 	parent.add_child(part)
-	return part
 
-func _build_player() -> void:
-	player = CharacterBody3D.new()
-	player.name = "Desert Warrior"
-	player.position = Vector3(0, 0.15, 3)
-	add_child(player)
-
-	var collision := CollisionShape3D.new()
+func _make_hero() -> void:
+	hero = CharacterBody3D.new()
+	hero.name = "Masked Desert Warrior"
+	hero.position = Vector3(0, 0.1, 3)
+	add_child(hero)
+	var hitbox := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.38
+	capsule.radius = 0.36
 	capsule.height = 1.8
-	collision.shape = capsule
-	collision.position.y = 0.9
-	player.add_child(collision)
-
-	var visual := Node3D.new()
-	visual.name = "Temporary character model"
-	player.add_child(visual)
-	_make_capsule(visual, "Dark tunic", Vector3(0, 1.0, 0), 0.34, 1.05, Color(0.20, 0.22, 0.24))
-	_make_capsule(visual, "Head", Vector3(0, 1.78, 0), 0.22, 0.42, Color(0.48, 0.32, 0.22))
-	_make_capsule(visual, "Legs", Vector3(0, 0.35, 0), 0.25, 0.72, Color(0.16, 0.17, 0.18))
-	_make_capsule(visual, "Shoulder mantle", Vector3(0, 1.38, -0.02), 0.39, 0.35, Color(0.42, 0.30, 0.20))
-
+	hitbox.shape = capsule
+	hitbox.position.y = 0.9
+	hero.add_child(hitbox)
+	var model := Node3D.new()
+	model.name = "Temporary hero model"
+	hero.add_child(model)
+	_capsule(model, "Dark robe", Vector3(0, 1.0, 0), 0.34, 1.05, Color(0.18, 0.20, 0.22))
+	_capsule(model, "Head", Vector3(0, 1.78, 0), 0.22, 0.42, Color(0.48, 0.32, 0.22))
+	_capsule(model, "Shoulder mantle", Vector3(0, 1.38, -0.03), 0.39, 0.34, Color(0.42, 0.30, 0.20))
 	camera_pivot = Node3D.new()
 	camera_pivot.position = Vector3(0, 1.55, 0)
-	player.add_child(camera_pivot)
-	var arm := SpringArm3D.new()
-	arm.spring_length = 5.0
-	arm.margin = 0.2
-	camera_pivot.add_child(arm)
-	camera = Camera3D.new()
-	camera.position = Vector3(0, 0, 0)
-	camera.current = true
-	arm.add_child(camera)
+	hero.add_child(camera_pivot)
+	var spring := SpringArm3D.new()
+	spring.spring_length = 5.0
+	spring.margin = 0.2
+	camera_pivot.add_child(spring)
+	var cam := Camera3D.new()
+	cam.current = true
+	spring.add_child(cam)
 
-func _build_enemy() -> void:
-	enemy = Node3D.new()
-	enemy.name = "Temple guard"
-	enemy.position = Vector3(2.5, 0.15, -3.5)
-	add_child(enemy)
-	_make_capsule(enemy, "Guard armor", Vector3(0, 0.95, 0), 0.36, 1.0, Color(0.40, 0.25, 0.16))
-	_make_capsule(enemy, "Guard head", Vector3(0, 1.72, 0), 0.22, 0.4, Color(0.52, 0.35, 0.24))
-	_make_capsule(enemy, "Guard helmet", Vector3(0, 1.95, 0), 0.25, 0.18, Color(0.68, 0.52, 0.20))
+func _make_companion() -> void:
+	companion = Node3D.new()
+	companion.name = "Nefertiti companion"
+	companion.position = Vector3(-1.4, 0.1, 4.2)
+	add_child(companion)
+	_capsule(companion, "Ivory and gold outfit", Vector3(0, 0.95, 0), 0.31, 1.0, Color(0.83, 0.78, 0.63))
+	_capsule(companion, "Head", Vector3(0, 1.72, 0), 0.21, 0.4, Color(0.58, 0.39, 0.27))
+	_capsule(companion, "Dark hair", Vector3(0, 1.88, -0.06), 0.24, 0.35, Color(0.12, 0.09, 0.07))
+	_capsule(companion, "Gold belt", Vector3(0, 0.78, 0), 0.33, 0.12, Color(0.78, 0.57, 0.17))
 
-func _build_ui() -> void:
+func _make_guard() -> void:
+	guard = Node3D.new()
+	guard.name = "Temple guard"
+	guard.position = Vector3(2.5, 0.1, -3.5)
+	add_child(guard)
+	_capsule(guard, "Leather armor", Vector3(0, 0.95, 0), 0.35, 1.0, Color(0.39, 0.24, 0.15))
+	_capsule(guard, "Head", Vector3(0, 1.72, 0), 0.21, 0.4, Color(0.53, 0.35, 0.24))
+	_capsule(guard, "Bronze helmet", Vector3(0, 1.94, 0), 0.24, 0.18, Color(0.67, 0.49, 0.19))
+
+func _make_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	var panel := PanelContainer.new()
-	panel.position = Vector2(16, 14)
-	panel.size = Vector2(330, 72)
+	panel.position = Vector2(14, 12)
+	panel.size = Vector2(355, 66)
 	layer.add_child(panel)
-	status_label = Label.new()
-	status_label.text = "KING OF THE DESERT  |  DEMO\nاسحب يسار الشاشة للحركة — اسحب يمينها للكاميرا"
-	status_label.add_theme_font_size_override("font_size", 17)
-	panel.add_child(status_label)
+	info = Label.new()
+	info.text = "KING OF THE DESERT  |  DEMO\nيسار الشاشة: حركة — يمين الشاشة: كاميرا"
+	info.add_theme_font_size_override("font_size", 17)
+	panel.add_child(info)
+	var jump := Button.new()
+	jump.text = "قفز"
+	jump.position = Vector2(780, 315)
+	jump.size = Vector2(145, 75)
+	jump.add_theme_font_size_override("font_size", 23)
+	jump.pressed.connect(_jump)
+	layer.add_child(jump)
 	var attack := Button.new()
 	attack.text = "هجوم"
-	attack.position = Vector2(800, 420)
-	attack.size = Vector2(130, 90)
-	attack.add_theme_font_size_override("font_size", 24)
+	attack.position = Vector2(780, 410)
+	attack.size = Vector2(145, 75)
+	attack.add_theme_font_size_override("font_size", 23)
 	attack.pressed.connect(_attack)
 	layer.add_child(attack)
 
 func _physics_process(delta: float) -> void:
-	if attack_cooldown > 0.0:
-		attack_cooldown -= delta
-	var input_dir := move_vector
+	attack_timer = maxf(0.0, attack_timer - delta)
 	var forward := -camera_pivot.global_basis.z
 	forward.y = 0
 	forward = forward.normalized()
 	var right := camera_pivot.global_basis.x
 	right.y = 0
 	right = right.normalized()
-	var direction := (right * input_dir.x + forward * -input_dir.y).normalized()
-	var speed := 6.0 if input_dir.length() > 0.72 else 3.0
-	if direction.length() > 0.05:
-		player.velocity.x = direction.x * speed
-		player.velocity.z = direction.z * speed
-		player.rotation.y = lerp_angle(player.rotation.y, atan2(-direction.x, -direction.z), delta * 10.0)
+	var dir := (right * move_axis.x + forward * -move_axis.y).normalized()
+	var speed := 6.2 if move_axis.length() > 0.72 else 3.0
+	if dir.length() > 0.05:
+		hero.velocity.x = dir.x * speed
+		hero.velocity.z = dir.z * speed
+		hero.rotation.y = lerp_angle(hero.rotation.y, atan2(-dir.x, -dir.z), delta * 9.0)
 	else:
-		player.velocity.x = move_toward(player.velocity.x, 0, 18.0 * delta)
-		player.velocity.z = move_toward(player.velocity.z, 0, 18.0 * delta)
-	if not player.is_on_floor():
-		player.velocity.y -= 18.0 * delta
+		hero.velocity.x = move_toward(hero.velocity.x, 0.0, 18.0 * delta)
+		hero.velocity.z = move_toward(hero.velocity.z, 0.0, 18.0 * delta)
+	if not hero.is_on_floor():
+		hero.velocity.y -= 19.0 * delta
 	else:
-		player.velocity.y = -0.1
-	player.move_and_slide()
+		hero.velocity.y = -0.1
+	hero.move_and_slide()
+	# Nefertiti follows calmly and never attacks without the player's command.
+	var follow_target := hero.global_position + hero.global_basis.x * -1.2 + hero.global_basis.z * 1.4
+	companion.global_position = companion.global_position.move_toward(follow_target, delta * 2.8)
+	companion.look_at(Vector3(hero.global_position.x, companion.global_position.y, hero.global_position.z), Vector3.UP)
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			if event.position.x < get_viewport().get_visible_rect().size.x * 0.48 and move_touch == -1:
-				move_touch = event.index
+			if event.position.x < get_viewport().get_visible_rect().size.x * 0.48 and move_id == -1:
+				move_id = event.index
 				move_origin = event.position
-				move_vector = Vector2.ZERO
+				move_axis = Vector2.ZERO
 			elif event.position.x >= get_viewport().get_visible_rect().size.x * 0.48:
-				look_touch = event.index
+				look_id = event.index
 				last_look = event.position
 		else:
-			if event.index == move_touch:
-				move_touch = -1
-				move_vector = Vector2.ZERO
-			if event.index == look_touch:
-				look_touch = -1
+			if event.index == move_id:
+				move_id = -1
+				move_axis = Vector2.ZERO
+			if event.index == look_id:
+				look_id = -1
 	elif event is InputEventScreenDrag:
-		if event.index == move_touch:
-			move_vector = ((event.position - move_origin) / 85.0).limit_length(1.0)
-		elif event.index == look_touch:
+		if event.index == move_id:
+			move_axis = ((event.position - move_origin) / 82.0).limit_length(1.0)
+		elif event.index == look_id:
 			var delta := event.position - last_look
 			yaw -= delta.x * 0.006
-			pitch = clamp(pitch - delta.y * 0.003, -0.65, 0.15)
+			pitch = clampf(pitch - delta.y * 0.003, -0.65, 0.18)
 			camera_pivot.rotation = Vector3(pitch, yaw, 0)
+			last_look = event.position
+
+func _jump() -> void:
+	if hero.is_on_floor():
+		hero.velocity.y = 7.0
 
 func _attack() -> void:
-	if attack_cooldown > 0.0:
+	if attack_timer > 0.0:
 		return
-	attack_cooldown = 0.55
-	if is_instance_valid(enemy) and player.global_position.distance_to(enemy.global_position) < 3.2:
-		enemy_health -= 1
-		if enemy_health <= 0:
-			enemy.queue_free()
-			status_label.text = "تم إسقاط الحارس!  |  DEMO"
+	attack_timer = 0.55
+	if is_instance_valid(guard) and hero.global_position.distance_to(guard.global_position) < 3.0:
+		guard_hits -= 1
+		if guard_hits <= 0:
+			guard.queue_free()
+			info.text = "هُزم الحارس!  |  DEMO"
 		else:
-			status_label.text = "أصبت الحارس!  الضربات المتبقية: %d" % enemy_health
+			info.text = "أصبت الحارس — المتبقي: %d" % guard_hits
 	else:
-		status_label.text = "اقترب من الحارس ثم اضغط هجوم"
+		info.text = "اقترب من الحارس ثم اضغط هجوم"

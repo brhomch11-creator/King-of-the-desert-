@@ -4,7 +4,6 @@ config_version=5
 config/name="King of the Desert"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
-config/description="A small third-person desert action demo."
 
 [display]
 window/size/viewport_width=960
@@ -15,5 +14,4 @@ window/stretch/mode="canvas_items"
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-textures/default_filters/use_nearest_mipmap_filter=false
-environment/defaults/default_clear_color=Color(0.42, 0.62, 0.78, 1)
+environment/defaults/default_clear_color=Color(0.48, 0.62, 0.68, 1)
