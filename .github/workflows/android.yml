@@ -1,0 +1,34 @@
+name: Build King of the Desert Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3.0
+    steps:
+      - name: Checkout game
+        uses: actions/checkout@v4
+
+      - name: Prepare Android export
+        run: |
+          mkdir -p build
+          godot --version
+          ls -la
+
+      - name: Export Android APK
+        run: |
+          godot --headless --path . --verbose --export-debug "Android" build/King-of-the-Desert.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: King-of-the-Desert-Android-Demo
+          path: build/King-of-the-Desert.apk
+          if-no-files-found: error
+          retention-days: 14
