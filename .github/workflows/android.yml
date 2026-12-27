@@ -6,23 +6,48 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build-android:
     runs-on: ubuntu-latest
-    container:
-      image: barichello/godot-ci:4.3.0
     steps:
       - name: Checkout game
         uses: actions/checkout@v4
 
-      - name: Prepare Android export
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
         run: |
-          mkdir -p build
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Set up Godot and export templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.3.0
+          use-dotnet: false
+          include-templates: true
+
+      - name: Verify tools
+        run: |
           godot --version
-          ls -la
+          java -version
+          echo "ANDROID_HOME=$ANDROID_HOME"
+
+      - name: Import project
+        run: godot --headless --path . --editor --import --quit
 
       - name: Export Android APK
         run: |
+          mkdir -p build
           godot --headless --path . --verbose --export-debug "Android" build/King-of-the-Desert.apk
 
       - name: Upload APK
